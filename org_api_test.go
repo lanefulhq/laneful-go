@@ -243,3 +243,24 @@ func TestSendEmailsSkipSuppressions(t *testing.T) {
 		t.Errorf("body %s does not contain %s", rec.body, want)
 	}
 }
+
+func TestAPIErrorReadsErrorAndMessage(t *testing.T) {
+	cases := []struct {
+		status int
+		body   string
+		want   string
+	}{
+		{400, `{"message":"request body has an error"}`, "request body has an error"},
+		{400, `{"error":"relay_auth_failed","message":"SMTP authentication failed"}`, "relay_auth_failed: SMTP authentication failed"},
+		{404, `{"code":404,"error":"Workspace not found"}`, "Workspace not found"},
+	}
+	for _, tc := range cases {
+		var rec recorded
+		c := newOrgServer(t, tc.status, tc.body, &rec)
+		_, err := c.DeleteWorkspace(context.Background(), 9)
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != tc.status || apiErr.Message != tc.want {
+			t.Errorf("body %s: err = %#v", tc.body, err)
+		}
+	}
+}

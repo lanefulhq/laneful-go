@@ -80,7 +80,7 @@ Laneful has two APIs on different hosts, so the SDK has two clients:
 | Client | Host | API key type | Use it for |
 | --- | --- | --- | --- |
 | `LanefulClient` | your account's sending host, e.g. `https://your-endpoint.send.laneful.net` | `send_only` or `full_access` | sending email |
-| `OrgClient` | `https://api.laneful.net` | `api_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
+| `OrgClient` | `https://api.laneful.net` | `api_only`, `read_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
 
 ```go
 client := laneful.NewLanefulClient(sendingBaseURL, sendKey)
@@ -90,6 +90,9 @@ org := laneful.NewOrgClient(orgKey) // https://api.laneful.net
 Only a `full_access` key works with both. An organization API key scoped to one workspace can only call
 that workspace's endpoints; the organization-wide ones (workspaces, lanes, tracks, usage and analytics)
 need a key for the whole organization.
+
+A `read_only` key can call only the methods that read (GET), and can't read a webhook's signing
+secret; anything else is rejected with a 403.
 
 `NewOrgClientWithBaseURL(baseURL, orgKey)` points the organization client at another host, such as a test server.
 

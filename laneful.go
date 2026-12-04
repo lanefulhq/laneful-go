@@ -97,9 +97,23 @@ type ApiResponse struct {
 	MessageIds []string `json:"message_ids,omitempty"`
 }
 
-// ApiErrorResponse represents an error API response
+// ApiErrorResponse represents an error API response. Most errors carry Error; request-validation
+// errors and unknown routes on the organization API carry Message; a failed lane creation has
+// both, an error code and a message.
 type ApiErrorResponse struct {
-	Error string `json:"error"`
+	Error   string `json:"error"`
+	Message string `json:"message,omitempty"`
+}
+
+// text is the error's message: the error, the message, or "error: message" when both differ.
+func (r ApiErrorResponse) text() string {
+	if r.Error != "" && r.Message != "" && r.Error != r.Message {
+		return r.Error + ": " + r.Message
+	}
+	if r.Error != "" {
+		return r.Error
+	}
+	return r.Message
 }
 
 // APIError is returned when the API answers with a non-2xx status. Use errors.As
@@ -123,7 +137,7 @@ func (e *APIError) Error() string {
 func newAPIError(resp *http.Response) *APIError {
 	var errResp ApiErrorResponse
 	_ = json.NewDecoder(resp.Body).Decode(&errResp)
-	return &APIError{StatusCode: resp.StatusCode, Message: errResp.Error}
+	return &APIError{StatusCode: resp.StatusCode, Message: errResp.text()}
 }
 
 // DefaultOrgBaseURL is the host of the organization API.
@@ -167,7 +181,7 @@ func NewLanefulClient(baseURL, authToken string) *LanefulClient {
 
 // OrgClient calls the organization API: workspaces, lanes, tracks, domains,
 // unsubscribe groups, webhooks, suppressions, API keys, usage and analytics.
-// It needs an api_only or full_access API key; a key scoped to one workspace
+// It needs an api_only, read_only or full_access API key; a key scoped to one workspace
 // can only call that workspace's endpoints.
 type OrgClient struct {
 	apiClient
