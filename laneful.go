@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	version   = "1.4.0"
+	version   = "2.0.0"
 	userAgent = "laneful-go/" + version
 )
 
@@ -126,17 +126,19 @@ func newAPIError(resp *http.Response) *APIError {
 	return &APIError{StatusCode: resp.StatusCode, Message: errResp.Error}
 }
 
-// LanefulClient handles communication with the email service
-type LanefulClient struct {
+// DefaultOrgBaseURL is the host of the organization API.
+const DefaultOrgBaseURL = "https://api.laneful.net"
+
+// apiClient holds what both clients need to call an API host.
+type apiClient struct {
 	baseURL    string
 	httpClient *http.Client
 	authToken  string
 }
 
-// NewLanefulClient creates a new instance of LanefulClient
-func NewLanefulClient(baseURL, authToken string) *LanefulClient {
+func newAPIClient(baseURL, authToken string) apiClient {
 	insecure := false
-	return &LanefulClient{
+	return apiClient{
 		baseURL: baseURL,
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
@@ -148,6 +150,38 @@ func NewLanefulClient(baseURL, authToken string) *LanefulClient {
 		},
 		authToken: authToken,
 	}
+}
+
+// LanefulClient sends email through the sending API. Create it with your
+// account's sending host and a send_only or full_access API key. To manage
+// workspaces, domains, lanes and the rest, use OrgClient.
+type LanefulClient struct {
+	apiClient
+}
+
+// NewLanefulClient creates a sending client for baseURL, your account's
+// sending host (for example https://your-endpoint.send.laneful.net).
+func NewLanefulClient(baseURL, authToken string) *LanefulClient {
+	return &LanefulClient{newAPIClient(baseURL, authToken)}
+}
+
+// OrgClient calls the organization API: workspaces, lanes, tracks, domains,
+// unsubscribe groups, webhooks, suppressions, API keys, usage and analytics.
+// It needs an api_only or full_access API key; a key scoped to one workspace
+// can only call that workspace's endpoints.
+type OrgClient struct {
+	apiClient
+}
+
+// NewOrgClient creates an organization API client for https://api.laneful.net.
+func NewOrgClient(authToken string) *OrgClient {
+	return NewOrgClientWithBaseURL(DefaultOrgBaseURL, authToken)
+}
+
+// NewOrgClientWithBaseURL creates an organization API client for another host,
+// such as a test server.
+func NewOrgClientWithBaseURL(baseURL, authToken string) *OrgClient {
+	return &OrgClient{newAPIClient(baseURL, authToken)}
 }
 
 // SendEmails sends one or more emails through the email service

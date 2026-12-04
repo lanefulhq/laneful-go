@@ -77,7 +77,7 @@ type ListLanesResponse struct {
 }
 
 // ListLanes retrieves a paginated list of the organization's lanes.
-func (c *LanefulClient) ListLanes(ctx context.Context, params *ListLanesParams) (*ListLanesResponse, error) {
+func (c *OrgClient) ListLanes(ctx context.Context, params *ListLanesParams) (*ListLanesResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
@@ -85,20 +85,20 @@ func (c *LanefulClient) ListLanes(ctx context.Context, params *ListLanesParams) 
 			q.Set("type", params.Type)
 		}
 	}
-	return doJSON[ListLanesResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/lanes", q), nil)
+	return doJSON[ListLanesResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/lanes", q), nil)
 }
 
 // CreateLane creates an IP or relay lane.
-func (c *LanefulClient) CreateLane(ctx context.Context, request *CreateLaneRequest) (*CreateLaneResponse, error) {
-	return doJSON[CreateLaneResponse](ctx, c, http.MethodPost, c.baseURL+"/v1/lanes", request)
+func (c *OrgClient) CreateLane(ctx context.Context, request *CreateLaneRequest) (*CreateLaneResponse, error) {
+	return doJSON[CreateLaneResponse](ctx, &c.apiClient, http.MethodPost, c.baseURL+"/v1/lanes", request)
 }
 
 // GetLane retrieves a lane.
-func (c *LanefulClient) GetLane(ctx context.Context, laneID string) (*Lane, error) {
-	return doJSON[Lane](ctx, c, http.MethodGet, c.baseURL+"/v1/lanes/"+url.PathEscape(laneID), nil)
+func (c *OrgClient) GetLane(ctx context.Context, laneID string) (*Lane, error) {
+	return doJSON[Lane](ctx, &c.apiClient, http.MethodGet, c.baseURL+"/v1/lanes/"+url.PathEscape(laneID), nil)
 }
 
 // DeleteLane deletes a lane. It fails with 400 while the lane is in use.
-func (c *LanefulClient) DeleteLane(ctx context.Context, laneID string) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, c.baseURL+"/v1/lanes/"+url.PathEscape(laneID), nil)
+func (c *OrgClient) DeleteLane(ctx context.Context, laneID string) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, c.baseURL+"/v1/lanes/"+url.PathEscape(laneID), nil)
 }

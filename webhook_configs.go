@@ -63,38 +63,38 @@ type WebhookSecretResponse struct {
 	SigningSecret string `json:"signing_secret"`
 }
 
-func (c *LanefulClient) webhooksURL(workspaceID int64) string {
+func (c *OrgClient) webhooksURL(workspaceID int64) string {
 	return fmt.Sprintf("%s/v1/workspaces/%d/webhooks", c.baseURL, workspaceID)
 }
 
 // ListWebhooks lists the webhooks of a workspace.
-func (c *LanefulClient) ListWebhooks(ctx context.Context, workspaceID int64) (*ListWebhooksResponse, error) {
-	return doJSON[ListWebhooksResponse](ctx, c, http.MethodGet, c.webhooksURL(workspaceID), nil)
+func (c *OrgClient) ListWebhooks(ctx context.Context, workspaceID int64) (*ListWebhooksResponse, error) {
+	return doJSON[ListWebhooksResponse](ctx, &c.apiClient, http.MethodGet, c.webhooksURL(workspaceID), nil)
 }
 
 // CreateWebhook creates a webhook (at most 5 per workspace; a sixth returns 429)
 // and returns its signing secret.
-func (c *LanefulClient) CreateWebhook(ctx context.Context, workspaceID int64, request *WebhookConfigRequest) (*CreateWebhookResponse, error) {
-	return doJSON[CreateWebhookResponse](ctx, c, http.MethodPost, c.webhooksURL(workspaceID), request)
+func (c *OrgClient) CreateWebhook(ctx context.Context, workspaceID int64, request *WebhookConfigRequest) (*CreateWebhookResponse, error) {
+	return doJSON[CreateWebhookResponse](ctx, &c.apiClient, http.MethodPost, c.webhooksURL(workspaceID), request)
 }
 
 // GetWebhook retrieves a webhook.
-func (c *LanefulClient) GetWebhook(ctx context.Context, workspaceID, webhookID int64) (*WebhookConfigResponse, error) {
-	return doJSON[WebhookConfigResponse](ctx, c, http.MethodGet, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), nil)
+func (c *OrgClient) GetWebhook(ctx context.Context, workspaceID, webhookID int64) (*WebhookConfigResponse, error) {
+	return doJSON[WebhookConfigResponse](ctx, &c.apiClient, http.MethodGet, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), nil)
 }
 
 // UpdateWebhook replaces a webhook's configuration; see WebhookConfigRequest.
-func (c *LanefulClient) UpdateWebhook(ctx context.Context, workspaceID, webhookID int64, request *WebhookConfigRequest) (*WebhookConfigResponse, error) {
-	return doJSON[WebhookConfigResponse](ctx, c, http.MethodPatch, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), request)
+func (c *OrgClient) UpdateWebhook(ctx context.Context, workspaceID, webhookID int64, request *WebhookConfigRequest) (*WebhookConfigResponse, error) {
+	return doJSON[WebhookConfigResponse](ctx, &c.apiClient, http.MethodPatch, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), request)
 }
 
 // DeleteWebhook deletes a webhook.
-func (c *LanefulClient) DeleteWebhook(ctx context.Context, workspaceID, webhookID int64) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), nil)
+func (c *OrgClient) DeleteWebhook(ctx context.Context, workspaceID, webhookID int64) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, fmt.Sprintf("%s/%d", c.webhooksURL(workspaceID), webhookID), nil)
 }
 
 // GetWebhookSecret reads a webhook's signing secret, used with
 // VerifyWebhookSignature. Read Only organization keys can't call it.
-func (c *LanefulClient) GetWebhookSecret(ctx context.Context, workspaceID, webhookID int64) (*WebhookSecretResponse, error) {
-	return doJSON[WebhookSecretResponse](ctx, c, http.MethodGet, fmt.Sprintf("%s/%d/secret", c.webhooksURL(workspaceID), webhookID), nil)
+func (c *OrgClient) GetWebhookSecret(ctx context.Context, workspaceID, webhookID int64) (*WebhookSecretResponse, error) {
+	return doJSON[WebhookSecretResponse](ctx, &c.apiClient, http.MethodGet, fmt.Sprintf("%s/%d/secret", c.webhooksURL(workspaceID), webhookID), nil)
 }

@@ -100,12 +100,12 @@ type EmailStats struct {
 
 // GetEmailUsage retrieves how many emails the organization sent, per UTC day or
 // month. An email counts as sent when Laneful accepts the send request.
-func (c *LanefulClient) GetEmailUsage(ctx context.Context, params *TimeSeriesParams) (*EmailUsage, error) {
-	return doJSON[EmailUsage](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/usage/emails", params.query()), nil)
+func (c *OrgClient) GetEmailUsage(ctx context.Context, params *TimeSeriesParams) (*EmailUsage, error) {
+	return doJSON[EmailUsage](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/usage/emails", params.query()), nil)
 }
 
 // GetEmailStats retrieves deliveries, bounces, drops, spam complaints,
 // unsubscribes, opens and clicks of the organization's email, per UTC day or month.
-func (c *LanefulClient) GetEmailStats(ctx context.Context, params *TimeSeriesParams) (*EmailStats, error) {
-	return doJSON[EmailStats](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/stats/emails", params.query()), nil)
+func (c *OrgClient) GetEmailStats(ctx context.Context, params *TimeSeriesParams) (*EmailStats, error) {
+	return doJSON[EmailStats](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/stats/emails", params.query()), nil)
 }

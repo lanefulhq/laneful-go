@@ -126,7 +126,7 @@ type SuccessResponse struct {
 }
 
 // ListDomains retrieves a paginated list of domains for a workspace.
-func (c *LanefulClient) ListDomains(ctx context.Context, workspaceID int64, params *ListDomainsParams) (*ListDomainsResponse, error) {
+func (c *OrgClient) ListDomains(ctx context.Context, workspaceID int64, params *ListDomainsParams) (*ListDomainsResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains", c.baseURL, workspaceID)
 	if params != nil {
 		q := url.Values{}
@@ -152,7 +152,7 @@ func (c *LanefulClient) ListDomains(ctx context.Context, workspaceID int64, para
 }
 
 // GetDomain retrieves a single domain by name.
-func (c *LanefulClient) GetDomain(ctx context.Context, workspaceID int64, domain string) (*Domain, error) {
+func (c *OrgClient) GetDomain(ctx context.Context, workspaceID int64, domain string) (*Domain, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains/%s", c.baseURL, workspaceID, url.PathEscape(domain))
 	var result Domain
 	if err := c.doJSONRequest(ctx, http.MethodGet, endpoint, nil, &result); err != nil {
@@ -162,7 +162,7 @@ func (c *LanefulClient) GetDomain(ctx context.Context, workspaceID int64, domain
 }
 
 // CreateDomain creates a new domain in the workspace.
-func (c *LanefulClient) CreateDomain(ctx context.Context, workspaceID int64, request *CreateDomainRequest) (*Domain, error) {
+func (c *OrgClient) CreateDomain(ctx context.Context, workspaceID int64, request *CreateDomainRequest) (*Domain, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains", c.baseURL, workspaceID)
 	var result Domain
 	if err := c.doJSONRequest(ctx, http.MethodPost, endpoint, request, &result); err != nil {
@@ -173,7 +173,7 @@ func (c *LanefulClient) CreateDomain(ctx context.Context, workspaceID int64, req
 
 // UpdateDomain updates a domain's mutable settings (currently the email track).
 // See UpdateDomainRequest for the set/clear/leave-unchanged semantics.
-func (c *LanefulClient) UpdateDomain(ctx context.Context, workspaceID int64, domain string, request *UpdateDomainRequest) (*Domain, error) {
+func (c *OrgClient) UpdateDomain(ctx context.Context, workspaceID int64, domain string, request *UpdateDomainRequest) (*Domain, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains/%s", c.baseURL, workspaceID, url.PathEscape(domain))
 	var result Domain
 	if err := c.doJSONRequest(ctx, http.MethodPatch, endpoint, request, &result); err != nil {
@@ -190,7 +190,7 @@ func (c *LanefulClient) UpdateDomain(ctx context.Context, workspaceID int64, dom
 // domain stays verified and an *APIError is returned with StatusCode 400 (for
 // example a CAA record blocks letsencrypt.org), 429 (rate limited) or 503 (not
 // issued yet); fix the DNS if needed and verify again.
-func (c *LanefulClient) VerifyDomain(ctx context.Context, workspaceID int64, domain string) (*Domain, error) {
+func (c *OrgClient) VerifyDomain(ctx context.Context, workspaceID int64, domain string) (*Domain, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains/%s/verify", c.baseURL, workspaceID, url.PathEscape(domain))
 	var result Domain
 	if err := c.doJSONRequest(ctx, http.MethodPost, endpoint, nil, &result); err != nil {
@@ -200,7 +200,7 @@ func (c *LanefulClient) VerifyDomain(ctx context.Context, workspaceID int64, dom
 }
 
 // DeleteDomain removes a domain from the workspace.
-func (c *LanefulClient) DeleteDomain(ctx context.Context, workspaceID int64, domain string) (*SuccessResponse, error) {
+func (c *OrgClient) DeleteDomain(ctx context.Context, workspaceID int64, domain string) (*SuccessResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains/%s", c.baseURL, workspaceID, url.PathEscape(domain))
 	var result SuccessResponse
 	if err := c.doJSONRequest(ctx, http.MethodDelete, endpoint, nil, &result); err != nil {

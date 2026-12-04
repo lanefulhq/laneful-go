@@ -55,39 +55,39 @@ type ListTracksResponse struct {
 }
 
 // ListTracks retrieves a paginated list of the organization's tracks.
-func (c *LanefulClient) ListTracks(ctx context.Context, params *ListTracksParams) (*ListTracksResponse, error) {
+func (c *OrgClient) ListTracks(ctx context.Context, params *ListTracksParams) (*ListTracksResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
 	}
-	return doJSON[ListTracksResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/tracks", q), nil)
+	return doJSON[ListTracksResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/tracks", q), nil)
 }
 
 // CreateTrack creates a track, optionally with lanes.
-func (c *LanefulClient) CreateTrack(ctx context.Context, request *CreateTrackRequest) (*TrackResponse, error) {
-	return doJSON[TrackResponse](ctx, c, http.MethodPost, c.baseURL+"/v1/tracks", request)
+func (c *OrgClient) CreateTrack(ctx context.Context, request *CreateTrackRequest) (*TrackResponse, error) {
+	return doJSON[TrackResponse](ctx, &c.apiClient, http.MethodPost, c.baseURL+"/v1/tracks", request)
 }
 
 // GetTrack retrieves a track.
-func (c *LanefulClient) GetTrack(ctx context.Context, trackID string) (*TrackResponse, error) {
-	return doJSON[TrackResponse](ctx, c, http.MethodGet, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), nil)
+func (c *OrgClient) GetTrack(ctx context.Context, trackID string) (*TrackResponse, error) {
+	return doJSON[TrackResponse](ctx, &c.apiClient, http.MethodGet, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), nil)
 }
 
 // UpdateTrack renames a track, adds or removes lanes, or replaces its tags.
-func (c *LanefulClient) UpdateTrack(ctx context.Context, trackID string, request *UpdateTrackRequest) (*TrackResponse, error) {
-	return doJSON[TrackResponse](ctx, c, http.MethodPatch, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), request)
+func (c *OrgClient) UpdateTrack(ctx context.Context, trackID string, request *UpdateTrackRequest) (*TrackResponse, error) {
+	return doJSON[TrackResponse](ctx, &c.apiClient, http.MethodPatch, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), request)
 }
 
 // DeleteTrack deletes a track. It fails with 400 while the track is in use.
-func (c *LanefulClient) DeleteTrack(ctx context.Context, trackID string) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), nil)
+func (c *OrgClient) DeleteTrack(ctx context.Context, trackID string) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, c.baseURL+"/v1/tracks/"+url.PathEscape(trackID), nil)
 }
 
 // ListTrackLanes retrieves a paginated list of a track's lanes.
-func (c *LanefulClient) ListTrackLanes(ctx context.Context, trackID string, params *ListLanesParams) (*ListLanesResponse, error) {
+func (c *OrgClient) ListTrackLanes(ctx context.Context, trackID string, params *ListLanesParams) (*ListLanesResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
 	}
-	return doJSON[ListLanesResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/tracks/"+url.PathEscape(trackID)+"/lanes", q), nil)
+	return doJSON[ListLanesResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/tracks/"+url.PathEscape(trackID)+"/lanes", q), nil)
 }

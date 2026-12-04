@@ -47,7 +47,7 @@ type ListUnsubscribeGroupsResponse struct {
 }
 
 // ListUnsubscribeGroups retrieves a paginated list of unsubscribe groups for a workspace
-func (c *LanefulClient) ListUnsubscribeGroups(ctx context.Context, workspaceID int64, params *ListUnsubscribeGroupsParams) (*ListUnsubscribeGroupsResponse, error) {
+func (c *OrgClient) ListUnsubscribeGroups(ctx context.Context, workspaceID int64, params *ListUnsubscribeGroupsParams) (*ListUnsubscribeGroupsResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups", c.baseURL, workspaceID)
 	if params != nil {
 		q := url.Values{}
@@ -73,7 +73,7 @@ func (c *LanefulClient) ListUnsubscribeGroups(ctx context.Context, workspaceID i
 }
 
 // CreateUnsubscribeGroup creates a new unsubscribe group in the workspace
-func (c *LanefulClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID int64, request *CreateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
+func (c *OrgClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID int64, request *CreateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups", c.baseURL, workspaceID)
 	var result UnsubscribeGroupResponse
 	if err := c.doJSONRequest(ctx, http.MethodPost, endpoint, request, &result); err != nil {
@@ -83,7 +83,7 @@ func (c *LanefulClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID 
 }
 
 // UpdateUnsubscribeGroup updates an existing unsubscribe group
-func (c *LanefulClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID, unsubscribeGroupID int64, request *UpdateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
+func (c *OrgClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID, unsubscribeGroupID int64, request *UpdateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups/%d", c.baseURL, workspaceID, unsubscribeGroupID)
 	var result UnsubscribeGroupResponse
 	if err := c.doJSONRequest(ctx, http.MethodPatch, endpoint, request, &result); err != nil {
@@ -92,7 +92,7 @@ func (c *LanefulClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID,
 	return &result, nil
 }
 
-func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint string, body, out interface{}) error {
+func (c *apiClient) doJSONRequest(ctx context.Context, method, endpoint string, body, out interface{}) error {
 	var reqBody *bytes.Buffer
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -133,7 +133,7 @@ func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint stri
 }
 
 // doJSON sends a request and decodes the JSON response into a new T.
-func doJSON[T any](ctx context.Context, c *LanefulClient, method, endpoint string, body interface{}) (*T, error) {
+func doJSON[T any](ctx context.Context, c *apiClient, method, endpoint string, body interface{}) (*T, error) {
 	var out T
 	if err := c.doJSONRequest(ctx, method, endpoint, body, &out); err != nil {
 		return nil, err

@@ -16,7 +16,16 @@ type recorded struct {
 }
 
 // newOrgServer answers every request with status and body and records it.
-func newOrgServer(t *testing.T, status int, body string, rec *recorded) *LanefulClient {
+func newOrgServer(t *testing.T, status int, body string, rec *recorded) *OrgClient {
+	return NewOrgClientWithBaseURL(newRecordingServer(t, status, body, rec), "token")
+}
+
+// newSendServer is newOrgServer for the sending client.
+func newSendServer(t *testing.T, status int, body string, rec *recorded) *LanefulClient {
+	return NewLanefulClient(newRecordingServer(t, status, body, rec), "token")
+}
+
+func newRecordingServer(t *testing.T, status int, body string, rec *recorded) string {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -26,7 +35,7 @@ func newOrgServer(t *testing.T, status int, body string, rec *recorded) *Laneful
 		w.Write([]byte(body))
 	}))
 	t.Cleanup(server.Close)
-	return NewLanefulClient(server.URL, "token")
+	return server.URL
 }
 
 func TestOrgAPIRequests(t *testing.T) {
@@ -35,107 +44,107 @@ func TestOrgAPIRequests(t *testing.T) {
 	tags := []string{}
 	cases := []struct {
 		name                             string
-		call                             func(c *LanefulClient) error
+		call                             func(c *OrgClient) error
 		method, path, query, requestBody string
 	}{
-		{"ListWorkspaces", func(c *LanefulClient) error {
+		{"ListWorkspaces", func(c *OrgClient) error {
 			_, err := c.ListWorkspaces(ctx, &ListWorkspacesParams{Limit: 10, FilterName: "prod"})
 			return err
 		}, "GET", "/v1/workspaces", "filter%5Bname%5D=prod&limit=10", ""},
-		{"CreateWorkspace", func(c *LanefulClient) error {
+		{"CreateWorkspace", func(c *OrgClient) error {
 			_, err := c.CreateWorkspace(ctx, &CreateWorkspaceRequest{Name: "w"})
 			return err
 		}, "POST", "/v1/workspaces", "", `{"name":"w"}`},
-		{"UpdateWorkspace", func(c *LanefulClient) error {
+		{"UpdateWorkspace", func(c *OrgClient) error {
 			_, err := c.UpdateWorkspace(ctx, &UpdateWorkspaceRequest{WorkspaceID: 3, Name: "w"})
 			return err
 		}, "PUT", "/v1/workspaces", "", `{"workspace_id":3,"name":"w"}`},
-		{"DeleteWorkspace", func(c *LanefulClient) error { _, err := c.DeleteWorkspace(ctx, 3); return err },
+		{"DeleteWorkspace", func(c *OrgClient) error { _, err := c.DeleteWorkspace(ctx, 3); return err },
 			"DELETE", "/v1/workspaces/3", "", ""},
-		{"ListLanes", func(c *LanefulClient) error {
+		{"ListLanes", func(c *OrgClient) error {
 			_, err := c.ListLanes(ctx, &ListLanesParams{Type: LaneTypeRelay})
 			return err
 		}, "GET", "/v1/lanes", "type=relay", ""},
-		{"CreateLane IP", func(c *LanefulClient) error {
+		{"CreateLane IP", func(c *OrgClient) error {
 			_, err := c.CreateLane(ctx, &CreateLaneRequest{Title: "t", IPLane: &IPLane{}})
 			return err
 		}, "POST", "/v1/lanes", "", `{"title":"t","ip_lane":{}}`},
-		{"CreateLane relay", func(c *LanefulClient) error {
+		{"CreateLane relay", func(c *OrgClient) error {
 			_, err := c.CreateLane(ctx, &CreateLaneRequest{Title: "t", RelayLane: &CreateRelayLane{Hostname: "h", Username: "u", Password: "p", Port: 587}})
 			return err
 		}, "POST", "/v1/lanes", "", `{"title":"t","relay_lane":{"hostname":"h","username":"u","password":"p","port":587}}`},
-		{"GetLane", func(c *LanefulClient) error { _, err := c.GetLane(ctx, "l1"); return err }, "GET", "/v1/lanes/l1", "", ""},
-		{"DeleteLane", func(c *LanefulClient) error { _, err := c.DeleteLane(ctx, "l1"); return err }, "DELETE", "/v1/lanes/l1", "", ""},
-		{"ListTracks", func(c *LanefulClient) error { _, err := c.ListTracks(ctx, &ListTracksParams{Cursor: "c"}); return err },
+		{"GetLane", func(c *OrgClient) error { _, err := c.GetLane(ctx, "l1"); return err }, "GET", "/v1/lanes/l1", "", ""},
+		{"DeleteLane", func(c *OrgClient) error { _, err := c.DeleteLane(ctx, "l1"); return err }, "DELETE", "/v1/lanes/l1", "", ""},
+		{"ListTracks", func(c *OrgClient) error { _, err := c.ListTracks(ctx, &ListTracksParams{Cursor: "c"}); return err },
 			"GET", "/v1/tracks", "cursor=c", ""},
-		{"CreateTrack", func(c *LanefulClient) error {
+		{"CreateTrack", func(c *OrgClient) error {
 			_, err := c.CreateTrack(ctx, &CreateTrackRequest{Title: "t", LaneIDs: []string{"l1"}})
 			return err
 		}, "POST", "/v1/tracks", "", `{"title":"t","lane_ids":["l1"]}`},
-		{"GetTrack", func(c *LanefulClient) error { _, err := c.GetTrack(ctx, "t1"); return err }, "GET", "/v1/tracks/t1", "", ""},
-		{"UpdateTrack clears tags", func(c *LanefulClient) error {
+		{"GetTrack", func(c *OrgClient) error { _, err := c.GetTrack(ctx, "t1"); return err }, "GET", "/v1/tracks/t1", "", ""},
+		{"UpdateTrack clears tags", func(c *OrgClient) error {
 			_, err := c.UpdateTrack(ctx, "t1", &UpdateTrackRequest{AddLaneIDs: []string{"l2"}, Tags: &tags})
 			return err
 		}, "PATCH", "/v1/tracks/t1", "", `{"add_lane_ids":["l2"],"tags":[]}`},
-		{"DeleteTrack", func(c *LanefulClient) error { _, err := c.DeleteTrack(ctx, "t1"); return err }, "DELETE", "/v1/tracks/t1", "", ""},
-		{"ListTrackLanes", func(c *LanefulClient) error {
+		{"DeleteTrack", func(c *OrgClient) error { _, err := c.DeleteTrack(ctx, "t1"); return err }, "DELETE", "/v1/tracks/t1", "", ""},
+		{"ListTrackLanes", func(c *OrgClient) error {
 			_, err := c.ListTrackLanes(ctx, "t1", &ListLanesParams{Limit: 5})
 			return err
 		},
 			"GET", "/v1/tracks/t1/lanes", "limit=5", ""},
-		{"GetEmailUsage", func(c *LanefulClient) error {
+		{"GetEmailUsage", func(c *OrgClient) error {
 			_, err := c.GetEmailUsage(ctx, &TimeSeriesParams{WorkspaceIDs: []int64{1, 2}, StartDate: day, Granularity: GranularityMonth})
 			return err
 		}, "GET", "/v1/usage/emails", "granularity=month&start_date=2026-11-01&workspace_ids=1&workspace_ids=2", ""},
-		{"GetEmailStats", func(c *LanefulClient) error { _, err := c.GetEmailStats(ctx, nil); return err },
+		{"GetEmailStats", func(c *OrgClient) error { _, err := c.GetEmailStats(ctx, nil); return err },
 			"GET", "/v1/stats/emails", "", ""},
-		{"ListWebhooks", func(c *LanefulClient) error { _, err := c.ListWebhooks(ctx, 1); return err }, "GET", "/v1/workspaces/1/webhooks", "", ""},
-		{"CreateWebhook", func(c *LanefulClient) error {
+		{"ListWebhooks", func(c *OrgClient) error { _, err := c.ListWebhooks(ctx, 1); return err }, "GET", "/v1/workspaces/1/webhooks", "", ""},
+		{"CreateWebhook", func(c *OrgClient) error {
 			_, err := c.CreateWebhook(ctx, 1, &WebhookConfigRequest{WebhookURL: "https://x", EventTypes: []string{}})
 			return err
 		}, "POST", "/v1/workspaces/1/webhooks", "", `{"webhook_url":"https://x","event_types":[],"batch_mode":false}`},
-		{"GetWebhook", func(c *LanefulClient) error { _, err := c.GetWebhook(ctx, 1, 9); return err }, "GET", "/v1/workspaces/1/webhooks/9", "", ""},
-		{"UpdateWebhook", func(c *LanefulClient) error {
+		{"GetWebhook", func(c *OrgClient) error { _, err := c.GetWebhook(ctx, 1, 9); return err }, "GET", "/v1/workspaces/1/webhooks/9", "", ""},
+		{"UpdateWebhook", func(c *OrgClient) error {
 			_, err := c.UpdateWebhook(ctx, 1, 9, &WebhookConfigRequest{WebhookURL: "https://x", EventTypes: []string{"bounce"}, BatchMode: true, TransformationType: TransformationSendgrid})
 			return err
 		}, "PATCH", "/v1/workspaces/1/webhooks/9", "", `{"webhook_url":"https://x","event_types":["bounce"],"batch_mode":true,"transformation_type":"sendgrid"}`},
-		{"DeleteWebhook", func(c *LanefulClient) error { _, err := c.DeleteWebhook(ctx, 1, 9); return err }, "DELETE", "/v1/workspaces/1/webhooks/9", "", ""},
-		{"GetWebhookSecret", func(c *LanefulClient) error { _, err := c.GetWebhookSecret(ctx, 1, 9); return err }, "GET", "/v1/workspaces/1/webhooks/9/secret", "", ""},
-		{"ListBounces", func(c *LanefulClient) error {
+		{"DeleteWebhook", func(c *OrgClient) error { _, err := c.DeleteWebhook(ctx, 1, 9); return err }, "DELETE", "/v1/workspaces/1/webhooks/9", "", ""},
+		{"GetWebhookSecret", func(c *OrgClient) error { _, err := c.GetWebhookSecret(ctx, 1, 9); return err }, "GET", "/v1/workspaces/1/webhooks/9/secret", "", ""},
+		{"ListBounces", func(c *OrgClient) error {
 			_, err := c.ListBounces(ctx, 1, &ListBouncesParams{Email: "a@b.c"})
 			return err
 		},
 			"GET", "/v1/workspaces/1/bounces", "email=a%40b.c", ""},
-		{"DeleteBounces", func(c *LanefulClient) error { _, err := c.DeleteBounces(ctx, 1, []string{"a@b.c"}); return err },
+		{"DeleteBounces", func(c *OrgClient) error { _, err := c.DeleteBounces(ctx, 1, []string{"a@b.c"}); return err },
 			"DELETE", "/v1/workspaces/1/bounces", "", `{"emails":["a@b.c"]}`},
-		{"ListUnsubscribes", func(c *LanefulClient) error {
+		{"ListUnsubscribes", func(c *OrgClient) error {
 			_, err := c.ListUnsubscribes(ctx, 1, &ListUnsubscribesParams{UnsubscribeGroupID: 4})
 			return err
 		}, "GET", "/v1/workspaces/1/unsubscribes", "unsubscribe_group_id=4", ""},
-		{"DeleteUnsubscribes", func(c *LanefulClient) error { _, err := c.DeleteUnsubscribes(ctx, 1, []string{"a@b.c"}); return err },
+		{"DeleteUnsubscribes", func(c *OrgClient) error { _, err := c.DeleteUnsubscribes(ctx, 1, []string{"a@b.c"}); return err },
 			"DELETE", "/v1/workspaces/1/unsubscribes", "", `{"emails":["a@b.c"]}`},
-		{"ListAPIKeys", func(c *LanefulClient) error { _, err := c.ListAPIKeys(ctx, 1); return err }, "GET", "/v1/workspaces/1/api_keys", "", ""},
-		{"CreateAPIKey", func(c *LanefulClient) error {
+		{"ListAPIKeys", func(c *OrgClient) error { _, err := c.ListAPIKeys(ctx, 1); return err }, "GET", "/v1/workspaces/1/api_keys", "", ""},
+		{"CreateAPIKey", func(c *OrgClient) error {
 			_, err := c.CreateAPIKey(ctx, 1, &CreateAPIKeyRequest{Name: "k", TrackID: "t1"})
 			return err
 		}, "POST", "/v1/workspaces/1/api_keys", "", `{"name":"k","track_id":"t1"}`},
-		{"GetAPIKey", func(c *LanefulClient) error { _, err := c.GetAPIKey(ctx, 1, "k1"); return err }, "GET", "/v1/workspaces/1/api_keys/k1", "", ""},
-		{"UpdateAPIKey", func(c *LanefulClient) error {
+		{"GetAPIKey", func(c *OrgClient) error { _, err := c.GetAPIKey(ctx, 1, "k1"); return err }, "GET", "/v1/workspaces/1/api_keys/k1", "", ""},
+		{"UpdateAPIKey", func(c *OrgClient) error {
 			_, err := c.UpdateAPIKey(ctx, 1, "k1", &UpdateAPIKeyRequest{Name: "n"})
 			return err
 		}, "PATCH", "/v1/workspaces/1/api_keys/k1", "", `{"name":"n"}`},
-		{"DeleteAPIKey", func(c *LanefulClient) error { _, err := c.DeleteAPIKey(ctx, 1, "k1"); return err }, "DELETE", "/v1/workspaces/1/api_keys/k1", "", ""},
-		{"ListDomainFleetRadar", func(c *LanefulClient) error {
+		{"DeleteAPIKey", func(c *OrgClient) error { _, err := c.DeleteAPIKey(ctx, 1, "k1"); return err }, "DELETE", "/v1/workspaces/1/api_keys/k1", "", ""},
+		{"ListDomainFleetRadar", func(c *OrgClient) error {
 			_, err := c.ListDomainFleetRadar(ctx, &ListDomainFleetRadarParams{Days: 7})
 			return err
 		}, "GET", "/v1/analytics/radar/domain-fleet", "days=7", ""},
-		{"GetQueueDepth", func(c *LanefulClient) error { _, err := c.GetQueueDepth(ctx, "t1"); return err },
+		{"GetQueueDepth", func(c *OrgClient) error { _, err := c.GetQueueDepth(ctx, "t1"); return err },
 			"GET", "/v1/analytics/queue-depth", "track_id=t1", ""},
-		{"ListGooglePostmasterDomainStats", func(c *LanefulClient) error {
+		{"ListGooglePostmasterDomainStats", func(c *OrgClient) error {
 			_, err := c.ListGooglePostmasterDomainStats(ctx, &GooglePostmasterParams{Domain: "example.com", EndDate: day})
 			return err
 		}, "GET", "/v1/analytics/google-postmaster/domain-stats", "domain=example.com&end_date=2026-11-01", ""},
-		{"ListGooglePostmasterComplianceReports", func(c *LanefulClient) error {
+		{"ListGooglePostmasterComplianceReports", func(c *OrgClient) error {
 			_, err := c.ListGooglePostmasterComplianceReports(ctx, &GooglePostmasterParams{LatestOnly: true})
 			return err
 		}, "GET", "/v1/analytics/google-postmaster/compliance-reports", "latest_only=true", ""},
@@ -206,16 +215,22 @@ func TestAPIErrorCarriesStatus(t *testing.T) {
 		t.Errorf("Error() = %q", err.Error())
 	}
 
-	c = newOrgServer(t, http.StatusRequestTimeout, `{"error":"Request timed out"}`, &rec)
-	_, err = c.SendEmail(context.Background(), testEmail())
+	s := newSendServer(t, http.StatusRequestTimeout, `{"error":"Request timed out"}`, &rec)
+	_, err = s.SendEmail(context.Background(), testEmail())
 	if !errors.As(err, &apiErr) || apiErr.StatusCode != 408 {
 		t.Fatalf("send err = %#v", err)
 	}
 }
 
+func TestOrgClientDefaultsToOrgHost(t *testing.T) {
+	if c := NewOrgClient("token"); c.baseURL != DefaultOrgBaseURL || DefaultOrgBaseURL != "https://api.laneful.net" {
+		t.Errorf("baseURL = %q", c.baseURL)
+	}
+}
+
 func TestSendEmailsSkipSuppressions(t *testing.T) {
 	var rec recorded
-	c := newOrgServer(t, 200, `{"status":"accepted"}`, &rec)
+	c := newSendServer(t, 200, `{"status":"accepted"}`, &rec)
 	_, err := c.SendEmailsWithOptions(context.Background(), &EmailRequest{
 		Emails:       []Email{testEmail()},
 		MailSettings: &MailSettings{SkipSuppressions: true},

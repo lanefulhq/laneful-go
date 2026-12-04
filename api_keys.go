@@ -48,32 +48,32 @@ type UpdateAPIKeyRequest struct {
 	AllowedIPs *[]string `json:"allowed_ips,omitempty"`
 }
 
-func (c *LanefulClient) apiKeysURL(workspaceID int64) string {
+func (c *OrgClient) apiKeysURL(workspaceID int64) string {
 	return fmt.Sprintf("%s/v1/workspaces/%d/api_keys", c.baseURL, workspaceID)
 }
 
 // ListAPIKeys lists the API keys of a workspace.
-func (c *LanefulClient) ListAPIKeys(ctx context.Context, workspaceID int64) (*ListAPIKeysResponse, error) {
-	return doJSON[ListAPIKeysResponse](ctx, c, http.MethodGet, c.apiKeysURL(workspaceID), nil)
+func (c *OrgClient) ListAPIKeys(ctx context.Context, workspaceID int64) (*ListAPIKeysResponse, error) {
+	return doJSON[ListAPIKeysResponse](ctx, &c.apiClient, http.MethodGet, c.apiKeysURL(workspaceID), nil)
 }
 
 // CreateAPIKey creates an API key. The response's APIKey.Key is the only time
 // the secret is returned.
-func (c *LanefulClient) CreateAPIKey(ctx context.Context, workspaceID int64, request *CreateAPIKeyRequest) (*APIKeyResponse, error) {
-	return doJSON[APIKeyResponse](ctx, c, http.MethodPost, c.apiKeysURL(workspaceID), request)
+func (c *OrgClient) CreateAPIKey(ctx context.Context, workspaceID int64, request *CreateAPIKeyRequest) (*APIKeyResponse, error) {
+	return doJSON[APIKeyResponse](ctx, &c.apiClient, http.MethodPost, c.apiKeysURL(workspaceID), request)
 }
 
 // GetAPIKey retrieves an API key (without its secret).
-func (c *LanefulClient) GetAPIKey(ctx context.Context, workspaceID int64, apiKeyID string) (*APIKeyResponse, error) {
-	return doJSON[APIKeyResponse](ctx, c, http.MethodGet, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), nil)
+func (c *OrgClient) GetAPIKey(ctx context.Context, workspaceID int64, apiKeyID string) (*APIKeyResponse, error) {
+	return doJSON[APIKeyResponse](ctx, &c.apiClient, http.MethodGet, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), nil)
 }
 
 // UpdateAPIKey changes an API key's name, track or allowed IPs.
-func (c *LanefulClient) UpdateAPIKey(ctx context.Context, workspaceID int64, apiKeyID string, request *UpdateAPIKeyRequest) (*APIKeyResponse, error) {
-	return doJSON[APIKeyResponse](ctx, c, http.MethodPatch, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), request)
+func (c *OrgClient) UpdateAPIKey(ctx context.Context, workspaceID int64, apiKeyID string, request *UpdateAPIKeyRequest) (*APIKeyResponse, error) {
+	return doJSON[APIKeyResponse](ctx, &c.apiClient, http.MethodPatch, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), request)
 }
 
 // DeleteAPIKey deletes an API key.
-func (c *LanefulClient) DeleteAPIKey(ctx context.Context, workspaceID int64, apiKeyID string) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), nil)
+func (c *OrgClient) DeleteAPIKey(ctx context.Context, workspaceID int64, apiKeyID string) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, c.apiKeysURL(workspaceID)+"/"+url.PathEscape(apiKeyID), nil)
 }

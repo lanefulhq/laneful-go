@@ -47,7 +47,7 @@ type UpdateWorkspaceRequest struct {
 }
 
 // ListWorkspaces retrieves a paginated list of the organization's workspaces.
-func (c *LanefulClient) ListWorkspaces(ctx context.Context, params *ListWorkspacesParams) (*ListWorkspacesResponse, error) {
+func (c *OrgClient) ListWorkspaces(ctx context.Context, params *ListWorkspacesParams) (*ListWorkspacesResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
@@ -55,22 +55,22 @@ func (c *LanefulClient) ListWorkspaces(ctx context.Context, params *ListWorkspac
 			q.Set("filter[name]", params.FilterName)
 		}
 	}
-	return doJSON[ListWorkspacesResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/workspaces", q), nil)
+	return doJSON[ListWorkspacesResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/workspaces", q), nil)
 }
 
 // CreateWorkspace creates a new workspace.
-func (c *LanefulClient) CreateWorkspace(ctx context.Context, request *CreateWorkspaceRequest) (*Workspace, error) {
-	return doJSON[Workspace](ctx, c, http.MethodPost, c.baseURL+"/v1/workspaces", request)
+func (c *OrgClient) CreateWorkspace(ctx context.Context, request *CreateWorkspaceRequest) (*Workspace, error) {
+	return doJSON[Workspace](ctx, &c.apiClient, http.MethodPost, c.baseURL+"/v1/workspaces", request)
 }
 
 // UpdateWorkspace renames a workspace.
-func (c *LanefulClient) UpdateWorkspace(ctx context.Context, request *UpdateWorkspaceRequest) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodPut, c.baseURL+"/v1/workspaces", request)
+func (c *OrgClient) UpdateWorkspace(ctx context.Context, request *UpdateWorkspaceRequest) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodPut, c.baseURL+"/v1/workspaces", request)
 }
 
 // DeleteWorkspace deletes a workspace. Its API keys, domains and webhooks are
 // deleted immediately; its remaining data (bounces, unsubscribes, unsubscribe
 // groups, templates, access logs and settings) is deleted 30 days later.
-func (c *LanefulClient) DeleteWorkspace(ctx context.Context, workspaceID int64) (*SuccessResponse, error) {
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, fmt.Sprintf("%s/v1/workspaces/%d", c.baseURL, workspaceID), nil)
+func (c *OrgClient) DeleteWorkspace(ctx context.Context, workspaceID int64) (*SuccessResponse, error) {
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, fmt.Sprintf("%s/v1/workspaces/%d", c.baseURL, workspaceID), nil)
 }

@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/lanefulhq/laneful-go"
+	laneful "github.com/lanefulhq/laneful-go/v2"
 )
 
 func main() {
@@ -25,7 +25,7 @@ func main() {
 	}
 
 	apiKey := os.Getenv("LANEFUL_API_KEY")
-	client := laneful.NewLanefulClient(*endpoint, apiKey)
+	client := laneful.NewOrgClientWithBaseURL(*endpoint, apiKey)
 	ctx := context.Background()
 
 	// Optionally create the domain.

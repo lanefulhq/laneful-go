@@ -66,7 +66,7 @@ type emailsRequest struct {
 }
 
 // ListBounces retrieves a paginated list of a workspace's bounces.
-func (c *LanefulClient) ListBounces(ctx context.Context, workspaceID int64, params *ListBouncesParams) (*ListBouncesResponse, error) {
+func (c *OrgClient) ListBounces(ctx context.Context, workspaceID int64, params *ListBouncesParams) (*ListBouncesResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
@@ -75,18 +75,18 @@ func (c *LanefulClient) ListBounces(ctx context.Context, workspaceID int64, para
 		}
 	}
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/bounces", c.baseURL, workspaceID)
-	return doJSON[ListBouncesResponse](ctx, c, http.MethodGet, withQuery(endpoint, q), nil)
+	return doJSON[ListBouncesResponse](ctx, &c.apiClient, http.MethodGet, withQuery(endpoint, q), nil)
 }
 
 // DeleteBounces removes addresses from a workspace's bounce list, so email is
 // sent to them again.
-func (c *LanefulClient) DeleteBounces(ctx context.Context, workspaceID int64, emails []string) (*SuccessResponse, error) {
+func (c *OrgClient) DeleteBounces(ctx context.Context, workspaceID int64, emails []string) (*SuccessResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/bounces", c.baseURL, workspaceID)
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, endpoint, &emailsRequest{Emails: emails})
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, endpoint, &emailsRequest{Emails: emails})
 }
 
 // ListUnsubscribes retrieves a paginated list of a workspace's unsubscribes.
-func (c *LanefulClient) ListUnsubscribes(ctx context.Context, workspaceID int64, params *ListUnsubscribesParams) (*ListUnsubscribesResponse, error) {
+func (c *OrgClient) ListUnsubscribes(ctx context.Context, workspaceID int64, params *ListUnsubscribesParams) (*ListUnsubscribesResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
@@ -95,11 +95,11 @@ func (c *LanefulClient) ListUnsubscribes(ctx context.Context, workspaceID int64,
 		}
 	}
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribes", c.baseURL, workspaceID)
-	return doJSON[ListUnsubscribesResponse](ctx, c, http.MethodGet, withQuery(endpoint, q), nil)
+	return doJSON[ListUnsubscribesResponse](ctx, &c.apiClient, http.MethodGet, withQuery(endpoint, q), nil)
 }
 
 // DeleteUnsubscribes removes addresses from a workspace's unsubscribe list.
-func (c *LanefulClient) DeleteUnsubscribes(ctx context.Context, workspaceID int64, emails []string) (*SuccessResponse, error) {
+func (c *OrgClient) DeleteUnsubscribes(ctx context.Context, workspaceID int64, emails []string) (*SuccessResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribes", c.baseURL, workspaceID)
-	return doJSON[SuccessResponse](ctx, c, http.MethodDelete, endpoint, &emailsRequest{Emails: emails})
+	return doJSON[SuccessResponse](ctx, &c.apiClient, http.MethodDelete, endpoint, &emailsRequest{Emails: emails})
 }

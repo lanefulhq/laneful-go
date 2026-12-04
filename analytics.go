@@ -144,7 +144,7 @@ type ListDomainSpamRatioRadarResponse struct {
 // ListDomainSpamRatioRadar retrieves domains of the organization whose spam
 // complaint ratio reached a critical level (0.1% or more of delivered messages)
 // at a mailbox provider on a day within the requested range.
-func (c *LanefulClient) ListDomainSpamRatioRadar(ctx context.Context, params *ListDomainSpamRatioRadarParams) (*ListDomainSpamRatioRadarResponse, error) {
+func (c *OrgClient) ListDomainSpamRatioRadar(ctx context.Context, params *ListDomainSpamRatioRadarParams) (*ListDomainSpamRatioRadarResponse, error) {
 	endpoint := c.baseURL + "/v1/analytics/radar/domain-spam-ratio"
 	if params != nil {
 		q := url.Values{}
@@ -207,7 +207,7 @@ type ListGooglePostmasterSpamReportsResponse struct {
 
 // ListGooglePostmasterSpamReports retrieves daily Google Postmaster Tools
 // spam-rate reports for the domains in the organization.
-func (c *LanefulClient) ListGooglePostmasterSpamReports(ctx context.Context, params *ListGooglePostmasterSpamReportsParams) (*ListGooglePostmasterSpamReportsResponse, error) {
+func (c *OrgClient) ListGooglePostmasterSpamReports(ctx context.Context, params *ListGooglePostmasterSpamReportsParams) (*ListGooglePostmasterSpamReportsResponse, error) {
 	endpoint := c.baseURL + "/v1/analytics/google-postmaster/spam-reports"
 	if params != nil {
 		q := url.Values{}
@@ -266,7 +266,7 @@ type ListSndsReportsResponse struct {
 
 // ListSndsReports retrieves daily Microsoft SNDS (Smart Network Data Services)
 // reports for the sending IPs used by the organization's lanes.
-func (c *LanefulClient) ListSndsReports(ctx context.Context, params *ListSndsReportsParams) (*ListSndsReportsResponse, error) {
+func (c *OrgClient) ListSndsReports(ctx context.Context, params *ListSndsReportsParams) (*ListSndsReportsResponse, error) {
 	endpoint := c.baseURL + "/v1/analytics/microsoft-snds/reports"
 	if params != nil {
 		q := url.Values{}
@@ -369,7 +369,7 @@ type ListDomainFleetRadarResponse struct {
 // ListDomainFleetRadar retrieves the deliverability health of every sending
 // domain of the organization over the last Days UTC days, with the evidence
 // (SNDS, Postmaster, delivery events, DMARC reports) behind each assessment.
-func (c *LanefulClient) ListDomainFleetRadar(ctx context.Context, params *ListDomainFleetRadarParams) (*ListDomainFleetRadarResponse, error) {
+func (c *OrgClient) ListDomainFleetRadar(ctx context.Context, params *ListDomainFleetRadarParams) (*ListDomainFleetRadarResponse, error) {
 	q := url.Values{}
 	if params != nil {
 		setPage(q, params.Cursor, params.Limit)
@@ -377,7 +377,7 @@ func (c *LanefulClient) ListDomainFleetRadar(ctx context.Context, params *ListDo
 			q.Set("days", strconv.Itoa(params.Days))
 		}
 	}
-	return doJSON[ListDomainFleetRadarResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/radar/domain-fleet", q), nil)
+	return doJSON[ListDomainFleetRadarResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/radar/domain-fleet", q), nil)
 }
 
 // TrackQueueDepth is the mail of one track currently queued for delivery.
@@ -404,12 +404,12 @@ type QueueDepth struct {
 // GetQueueDepth retrieves how much of the organization's mail is queued, per
 // track and mailbox provider. Pass a trackID to read one track, or "" for all.
 // Counts may be a few seconds old.
-func (c *LanefulClient) GetQueueDepth(ctx context.Context, trackID string) (*QueueDepth, error) {
+func (c *OrgClient) GetQueueDepth(ctx context.Context, trackID string) (*QueueDepth, error) {
 	q := url.Values{}
 	if trackID != "" {
 		q.Set("track_id", trackID)
 	}
-	return doJSON[QueueDepth](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/queue-depth", q), nil)
+	return doJSON[QueueDepth](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/queue-depth", q), nil)
 }
 
 // GooglePostmasterParams holds the optional filters for the Google Postmaster
@@ -477,8 +477,8 @@ type ListGooglePostmasterDomainStatsResponse struct {
 
 // ListGooglePostmasterDomainStats retrieves daily Google Postmaster Tools stats
 // (spam, rejection, authentication and TLS rates) for the organization's domains.
-func (c *LanefulClient) ListGooglePostmasterDomainStats(ctx context.Context, params *GooglePostmasterParams) (*ListGooglePostmasterDomainStatsResponse, error) {
-	return doJSON[ListGooglePostmasterDomainStatsResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/google-postmaster/domain-stats", params.query()), nil)
+func (c *OrgClient) ListGooglePostmasterDomainStats(ctx context.Context, params *GooglePostmasterParams) (*ListGooglePostmasterDomainStatsResponse, error) {
+	return doJSON[ListGooglePostmasterDomainStatsResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/google-postmaster/domain-stats", params.query()), nil)
 }
 
 // GooglePostmasterComplianceReport is Google's verdict on one Gmail bulk-sender
@@ -504,10 +504,10 @@ type ListGooglePostmasterComplianceReportsResponse struct {
 
 // ListGooglePostmasterComplianceReports retrieves Google Postmaster Tools
 // verdicts on the Gmail bulk-sender requirements for the organization's domains.
-func (c *LanefulClient) ListGooglePostmasterComplianceReports(ctx context.Context, params *GooglePostmasterParams) (*ListGooglePostmasterComplianceReportsResponse, error) {
+func (c *OrgClient) ListGooglePostmasterComplianceReports(ctx context.Context, params *GooglePostmasterParams) (*ListGooglePostmasterComplianceReportsResponse, error) {
 	q := params.query()
 	if params != nil && params.LatestOnly {
 		q.Set("latest_only", "true")
 	}
-	return doJSON[ListGooglePostmasterComplianceReportsResponse](ctx, c, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/google-postmaster/compliance-reports", q), nil)
+	return doJSON[ListGooglePostmasterComplianceReportsResponse](ctx, &c.apiClient, http.MethodGet, withQuery(c.baseURL+"/v1/analytics/google-postmaster/compliance-reports", q), nil)
 }

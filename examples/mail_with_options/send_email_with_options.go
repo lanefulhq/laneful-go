@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/lanefulhq/laneful-go"
+	laneful "github.com/lanefulhq/laneful-go/v2"
 )
 
 func main() {
