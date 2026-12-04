@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/lanefulhq/laneful-go"
+	laneful "github.com/lanefulhq/laneful-go/v2"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 	flag.Parse()
 
 	apiKey := os.Getenv("LANEFUL_API_KEY")
-	client := laneful.NewLanefulClient(*endpoint, apiKey)
+	client := laneful.NewOrgClientWithBaseURL(*endpoint, apiKey)
 	ctx := context.Background()
 
 	// Look at the last 7 days (UTC).

@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	version   = "1.3.0"
+	version   = "2.0.0"
 	userAgent = "laneful-go/" + version
 )
 
@@ -40,12 +40,26 @@ type TrackingSettings struct {
 
 // MailSettings represents additional settings for the email
 type MailSettings struct {
-	SandboxMode      bool `json:"sandbox_mode,omitempty"`       // When enabled, messages are not persisted or sent (sandbox only)
-	ReturnMessageIds bool `json:"return_message_ids,omitempty"` // When enabled, the API response will include message IDs for each email sent
+	// SandboxMode accepts the request without validating the emails or the API key;
+	// nothing is stored or sent.
+	SandboxMode bool `json:"sandbox_mode,omitempty"`
+	// ReturnMessageIds adds MessageIds to the response, one per email in request order.
+	// Every email must then have exactly one recipient across To, CC and BCC.
+	ReturnMessageIds bool `json:"return_message_ids,omitempty"`
 	// IdempotencyKey protects against duplicate sends (1 to 36 bytes; empty means unset).
 	// Laneful accepts a key once per organization for one hour: a repeated request with
 	// the same key is answered with status "accepted" (and no message IDs) and sends nothing.
+	// The request body isn't compared, so use a new key for every distinct request.
+	// After a timeout (HTTP 408) retry with the same key.
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	// SkipSuppressions sends every email in the request even to recipients on the
+	// suppression list (hard bounces and unsubscribes, global or from the email's
+	// unsubscribe group). Use it only for mail the recipient must get regardless,
+	// such as password resets or legal notices: it can hurt sender reputation, and
+	// sending marketing mail to unsubscribed addresses can break anti-spam laws.
+	// The suppression list itself doesn't change, and unsubscribe links and headers
+	// still follow Tracking.Unsubscribes.
+	SkipSuppressions bool `json:"skip_suppressions,omitempty"`
 }
 
 // Email represents a single email to be sent
@@ -83,22 +97,62 @@ type ApiResponse struct {
 	MessageIds []string `json:"message_ids,omitempty"`
 }
 
-// ApiErrorResponse represents an error API response
+// ApiErrorResponse represents an error API response. Most errors carry Error; request-validation
+// errors and unknown routes on the organization API carry Message; a failed lane creation has
+// both, an error code and a message.
 type ApiErrorResponse struct {
-	Error string `json:"error"`
+	Error   string `json:"error"`
+	Message string `json:"message,omitempty"`
 }
 
-// LanefulClient handles communication with the email service
-type LanefulClient struct {
+// text is the error's message: the error, the message, or "error: message" when both differ.
+func (r ApiErrorResponse) text() string {
+	if r.Error != "" && r.Message != "" && r.Error != r.Message {
+		return r.Error + ": " + r.Message
+	}
+	if r.Error != "" {
+		return r.Error
+	}
+	return r.Message
+}
+
+// APIError is returned when the API answers with a non-2xx status. Use errors.As
+// to read the status code, for example to retry a 429 or 503 from VerifyDomain or
+// a 408 from SendEmails (with the same idempotency key).
+type APIError struct {
+	// StatusCode is the HTTP status of the response.
+	StatusCode int
+	// Message is the API's error message; empty when the body had none.
+	Message string
+}
+
+func (e *APIError) Error() string {
+	if e.Message == "" {
+		return fmt.Sprintf("API error: status %d", e.StatusCode)
+	}
+	return "API error: " + e.Message
+}
+
+// newAPIError reads the error body of a non-2xx response.
+func newAPIError(resp *http.Response) *APIError {
+	var errResp ApiErrorResponse
+	_ = json.NewDecoder(resp.Body).Decode(&errResp)
+	return &APIError{StatusCode: resp.StatusCode, Message: errResp.text()}
+}
+
+// DefaultOrgBaseURL is the host of the organization API.
+const DefaultOrgBaseURL = "https://api.laneful.net"
+
+// apiClient holds what both clients need to call an API host.
+type apiClient struct {
 	baseURL    string
 	httpClient *http.Client
 	authToken  string
 }
 
-// NewLanefulClient creates a new instance of LanefulClient
-func NewLanefulClient(baseURL, authToken string) *LanefulClient {
+func newAPIClient(baseURL, authToken string) apiClient {
 	insecure := false
-	return &LanefulClient{
+	return apiClient{
 		baseURL: baseURL,
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
@@ -110,6 +164,38 @@ func NewLanefulClient(baseURL, authToken string) *LanefulClient {
 		},
 		authToken: authToken,
 	}
+}
+
+// LanefulClient sends email through the sending API. Create it with your
+// account's sending host and a send_only or full_access API key. To manage
+// workspaces, domains, lanes and the rest, use OrgClient.
+type LanefulClient struct {
+	apiClient
+}
+
+// NewLanefulClient creates a sending client for baseURL, your account's
+// sending host (for example https://your-endpoint.send.laneful.net).
+func NewLanefulClient(baseURL, authToken string) *LanefulClient {
+	return &LanefulClient{newAPIClient(baseURL, authToken)}
+}
+
+// OrgClient calls the organization API: workspaces, lanes, tracks, domains,
+// unsubscribe groups, webhooks, suppressions, API keys, usage and analytics.
+// It needs an api_only, read_only or full_access API key; a key scoped to one workspace
+// can only call that workspace's endpoints.
+type OrgClient struct {
+	apiClient
+}
+
+// NewOrgClient creates an organization API client for https://api.laneful.net.
+func NewOrgClient(authToken string) *OrgClient {
+	return NewOrgClientWithBaseURL(DefaultOrgBaseURL, authToken)
+}
+
+// NewOrgClientWithBaseURL creates an organization API client for another host,
+// such as a test server.
+func NewOrgClientWithBaseURL(baseURL, authToken string) *OrgClient {
+	return &OrgClient{newAPIClient(baseURL, authToken)}
 }
 
 // SendEmails sends one or more emails through the email service
@@ -145,11 +231,7 @@ func (c *LanefulClient) SendEmailsWithOptions(ctx context.Context, request *Emai
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		var errResp ApiErrorResponse
-		if err := json.NewDecoder(resp.Body).Decode(&errResp); err != nil {
-			return nil, fmt.Errorf("failed to decode error response: %w", err)
-		}
-		return nil, fmt.Errorf("API error: %s", errResp.Error)
+		return nil, newAPIError(resp)
 	}
 
 	var apiResp ApiResponse

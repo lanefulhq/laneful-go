@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // UnsubscribeGroup represents an unsubscribe group
@@ -46,7 +47,7 @@ type ListUnsubscribeGroupsResponse struct {
 }
 
 // ListUnsubscribeGroups retrieves a paginated list of unsubscribe groups for a workspace
-func (c *LanefulClient) ListUnsubscribeGroups(ctx context.Context, workspaceID int64, params *ListUnsubscribeGroupsParams) (*ListUnsubscribeGroupsResponse, error) {
+func (c *OrgClient) ListUnsubscribeGroups(ctx context.Context, workspaceID int64, params *ListUnsubscribeGroupsParams) (*ListUnsubscribeGroupsResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups", c.baseURL, workspaceID)
 	if params != nil {
 		q := url.Values{}
@@ -72,7 +73,7 @@ func (c *LanefulClient) ListUnsubscribeGroups(ctx context.Context, workspaceID i
 }
 
 // CreateUnsubscribeGroup creates a new unsubscribe group in the workspace
-func (c *LanefulClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID int64, request *CreateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
+func (c *OrgClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID int64, request *CreateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups", c.baseURL, workspaceID)
 	var result UnsubscribeGroupResponse
 	if err := c.doJSONRequest(ctx, http.MethodPost, endpoint, request, &result); err != nil {
@@ -82,7 +83,7 @@ func (c *LanefulClient) CreateUnsubscribeGroup(ctx context.Context, workspaceID 
 }
 
 // UpdateUnsubscribeGroup updates an existing unsubscribe group
-func (c *LanefulClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID, unsubscribeGroupID int64, request *UpdateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
+func (c *OrgClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID, unsubscribeGroupID int64, request *UpdateUnsubscribeGroupRequest) (*UnsubscribeGroupResponse, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/unsubscribe-groups/%d", c.baseURL, workspaceID, unsubscribeGroupID)
 	var result UnsubscribeGroupResponse
 	if err := c.doJSONRequest(ctx, http.MethodPatch, endpoint, request, &result); err != nil {
@@ -91,7 +92,7 @@ func (c *LanefulClient) UpdateUnsubscribeGroup(ctx context.Context, workspaceID,
 	return &result, nil
 }
 
-func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint string, body, out interface{}) error {
+func (c *apiClient) doJSONRequest(ctx context.Context, method, endpoint string, body, out interface{}) error {
 	var reqBody *bytes.Buffer
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -120,11 +121,7 @@ func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint stri
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var errResp ApiErrorResponse
-		if err := json.NewDecoder(resp.Body).Decode(&errResp); err != nil {
-			return fmt.Errorf("API error: status %d", resp.StatusCode)
-		}
-		return fmt.Errorf("API error: %s", errResp.Error)
+		return newAPIError(resp)
 	}
 
 	if out != nil {
@@ -133,4 +130,48 @@ func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint stri
 		}
 	}
 	return nil
+}
+
+// doJSON sends a request and decodes the JSON response into a new T.
+func doJSON[T any](ctx context.Context, c *apiClient, method, endpoint string, body interface{}) (*T, error) {
+	var out T
+	if err := c.doJSONRequest(ctx, method, endpoint, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// withQuery appends q to endpoint when it has any values.
+func withQuery(endpoint string, q url.Values) string {
+	if encoded := q.Encode(); encoded != "" {
+		return endpoint + "?" + encoded
+	}
+	return endpoint
+}
+
+// setPage adds the cursor and limit pagination parameters when they are set.
+func setPage(q url.Values, cursor string, limit int) {
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	if limit > 0 {
+		q.Set("limit", strconv.Itoa(limit))
+	}
+}
+
+// setDates adds start_date and end_date when they are set.
+func setDates(q url.Values, start, end time.Time) {
+	if !start.IsZero() {
+		q.Set("start_date", start.Format(dateLayout))
+	}
+	if !end.IsZero() {
+		q.Set("end_date", end.Format(dateLayout))
+	}
+}
+
+// setWorkspaceIDs adds one workspace_ids parameter per ID.
+func setWorkspaceIDs(q url.Values, ids []int64) {
+	for _, id := range ids {
+		q.Add("workspace_ids", strconv.FormatInt(id, 10))
+	}
 }

@@ -1,4 +1,4 @@
-[![Go Reference](https://pkg.go.dev/badge/github.com/lanefulhq/laneful-go/v1.svg)](https://pkg.go.dev/github.com/lanefulhq/laneful-go)
+[![Go Reference](https://pkg.go.dev/badge/github.com/lanefulhq/laneful-go/v2.svg)](https://pkg.go.dev/github.com/lanefulhq/laneful-go/v2)
 ---
 
 # Laneful Go Client
@@ -8,7 +8,7 @@ A Go client library for the Laneful API.
 ## Installation
 
 ```bash
-go get github.com/lanefulhq/laneful-go
+go get github.com/lanefulhq/laneful-go/v2
 ```
 
 ## Quick Start
@@ -20,7 +20,7 @@ import (
     "context"
     "log"
 
-    "github.com/lanefulhq/laneful-go"
+    laneful "github.com/lanefulhq/laneful-go/v2"
 )
 
 func main() {
@@ -61,13 +61,40 @@ func main() {
 - Reply-to addresses
 - Domain management (list, create, verify, update email track, delete)
 
+## Upgrading from v1
+
+v2 splits the client in two, because the sending API and the organization API are on different hosts
+and take different API keys. A v1 client pointed at one host could not call the other's methods.
+
+- Import `github.com/lanefulhq/laneful-go/v2`.
+- Sending is unchanged: `NewLanefulClient(sendingBaseURL, key)` with `SendEmail`, `SendEmails` and `SendEmailsWithOptions`.
+- Every organization method (domains, unsubscribe groups, analytics and the rest) moved to `OrgClient`.
+  Replace `laneful.NewLanefulClient("https://api.laneful.net", key)` with `laneful.NewOrgClient(key)`.
+
 ## API Reference
 
 ### Creating a Client
 
+Laneful has two APIs on different hosts, so the SDK has two clients:
+
+| Client | Host | API key type | Use it for |
+| --- | --- | --- | --- |
+| `LanefulClient` | your account's sending host, e.g. `https://your-endpoint.send.laneful.net` | `send_only` or `full_access` | sending email |
+| `OrgClient` | `https://api.laneful.net` | `api_only`, `read_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
+
 ```go
-client := laneful.NewLanefulClient(baseURL, authToken)
+client := laneful.NewLanefulClient(sendingBaseURL, sendKey)
+org := laneful.NewOrgClient(orgKey) // https://api.laneful.net
 ```
+
+Only a `full_access` key works with both. An organization API key scoped to one workspace can only call
+that workspace's endpoints; the organization-wide ones (workspaces, lanes, tracks, usage and analytics)
+need a key for the whole organization.
+
+A `read_only` key can call only the methods that read (GET), and can't read a webhook's signing
+secret; anything else is rejected with a 403.
+
+`NewOrgClientWithBaseURL(baseURL, orgKey)` points the organization client at another host, such as a test server.
 
 ### Sending Emails
 
@@ -96,6 +123,9 @@ resp, err := client.SendEmailsWithOptions(ctx, &laneful.EmailRequest{
     },
 })
 ```
+
+Set `SkipSuppressions` to send even to addresses on the workspace's bounce and unsubscribe suppression lists, for senders that keep their own suppression list. Sandbox mode skips validation of the emails and the API key, and returning message IDs needs exactly one recipient per email. A send that fails with HTTP 408 may already have been partly accepted: retry it with the same idempotency key.
+
 
 #### Duplicate Send Protection
 
@@ -191,34 +221,33 @@ Without `Tracking`, the request carries no tracking settings and Laneful tracks 
 
 ## Domain Management
 
-Manage a workspace's sending domains. These are workspace-scoped endpoints on the
-organization API host, so point the client at it:
+Manage a workspace's sending domains with the organization client:
 
 ```go
-client := laneful.NewLanefulClient("https://api.laneful.net", authToken)
+org := laneful.NewOrgClient(orgKey)
 ```
 
 ### List, create, inspect, verify, and delete
 
 ```go
 // List (paginated: pass Cursor from the previous response's Pagination.NextCursor)
-list, err := client.ListDomains(ctx, workspaceID, &laneful.ListDomainsParams{Limit: 50})
+list, err := org.ListDomains(ctx, workspaceID, &laneful.ListDomainsParams{Limit: 50})
 
 // Create
-d, err := client.CreateDomain(ctx, workspaceID, &laneful.CreateDomainRequest{
+d, err := org.CreateDomain(ctx, workspaceID, &laneful.CreateDomainRequest{
     Domain:     "mydomain.com",
     Tracking:   "tracking",
     ReturnPath: "return-path",
 })
 
 // Get one
-d, err = client.GetDomain(ctx, workspaceID, "mydomain.com")
+d, err = org.GetDomain(ctx, workspaceID, "mydomain.com")
 
 // Trigger DNS verification
-d, err = client.VerifyDomain(ctx, workspaceID, "mydomain.com")
+d, err = org.VerifyDomain(ctx, workspaceID, "mydomain.com")
 
 // Delete
-_, err = client.DeleteDomain(ctx, workspaceID, "mydomain.com")
+_, err = org.DeleteDomain(ctx, workspaceID, "mydomain.com")
 ```
 
 ### Update the email track
@@ -230,13 +259,13 @@ recreating the domain (which would require re-verifying DNS). `EmailTrackID` is 
 ```go
 // Set the track
 trackID := "e59f0a35-05bc-4516-b585-c06f69c3e67e"
-d, err := client.UpdateDomain(ctx, workspaceID, "mydomain.com", &laneful.UpdateDomainRequest{
+d, err := org.UpdateDomain(ctx, workspaceID, "mydomain.com", &laneful.UpdateDomainRequest{
     EmailTrackID: &trackID,
 })
 
 // Clear the track (fall back to the default) — send an empty string
 empty := ""
-d, err = client.UpdateDomain(ctx, workspaceID, "mydomain.com", &laneful.UpdateDomainRequest{
+d, err = org.UpdateDomain(ctx, workspaceID, "mydomain.com", &laneful.UpdateDomainRequest{
     EmailTrackID: &empty,
 })
 
@@ -247,11 +276,10 @@ See [`examples/domains`](examples/domains) for a runnable sample.
 
 ## Deliverability Analytics
 
-Organization-level endpoints for monitoring deliverability. These live on the
-organization API host, so point the client at it:
+Organization-level endpoints for monitoring deliverability, on the organization client:
 
 ```go
-client := laneful.NewLanefulClient("https://api.laneful.net", authToken)
+org := laneful.NewOrgClient(orgKey)
 ```
 
 All three are paginated: pass a `cursor` (from the previous response's
@@ -265,7 +293,7 @@ Domains whose spam complaint ratio reached a critical level (≥ 0.1% of deliver
 messages) at a mailbox provider on a given day.
 
 ```go
-res, err := client.ListDomainSpamRatioRadar(ctx, &laneful.ListDomainSpamRatioRadarParams{
+res, err := org.ListDomainSpamRatioRadar(ctx, &laneful.ListDomainSpamRatioRadarParams{
     WorkspaceIDs: []int64{1, 2}, // optional; empty = all workspaces
     Domain:       "example.com", // optional
     StartDate:    time.Now().AddDate(0, 0, -7),
@@ -281,7 +309,7 @@ for _, e := range res.Radar {
 Daily Gmail spam-rate reports from Google Postmaster Tools.
 
 ```go
-res, err := client.ListGooglePostmasterSpamReports(ctx, &laneful.ListGooglePostmasterSpamReportsParams{
+res, err := org.ListGooglePostmasterSpamReports(ctx, &laneful.ListGooglePostmasterSpamReportsParams{
     Domain: "example.com", // optional
 })
 for _, r := range res.SpamReports {
@@ -295,7 +323,7 @@ Daily Microsoft SNDS reports for the organization's sending IPs, including the
 spam-filter verdict (`SndsFilterGreen`/`Yellow`/`Red`, empty when unknown).
 
 ```go
-res, err := client.ListSndsReports(ctx, &laneful.ListSndsReportsParams{
+res, err := org.ListSndsReports(ctx, &laneful.ListSndsReportsParams{
     IP: "203.0.113.5", // optional
 })
 for _, r := range res.SndsReports {
@@ -303,3 +331,38 @@ for _, r := range res.SndsReports {
         r.Date, r.IP, r.FilterResult, r.ComplaintRate, r.TrapHits)
 }
 ```
+
+### Workspaces, lanes, tracks, webhooks, suppressions and API keys
+
+`OrgClient` covers the whole Organization API. Lanes are sending paths (a dedicated IP or your own SMTP relay), tracks group lanes, and an API key sends through a track. Webhooks are limited to 5 per workspace; creating one returns its signing secret, and updating one replaces it whole, so a batch mode or transformation type you leave out resets to `false` and `laneful`. A new API key's secret is only returned when it is created. For a relay lane, TLS on means TLS from the start of the connection (implicit TLS, usually port 465); leave it off for STARTTLS (usually port 587).
+
+```go
+ws, err := org.CreateWorkspace(ctx, &laneful.CreateWorkspaceRequest{Name: "Marketing"})
+
+lane, err := org.CreateLane(ctx, &laneful.CreateLaneRequest{
+    Title: "Relay", RelayLane: &laneful.CreateRelayLane{Hostname: "smtp.example.com", Username: "user", Password: "secret", Port: 465, UseTLS: true},
+})
+track, err := org.CreateTrack(ctx, &laneful.CreateTrackRequest{Title: "Transactional", LaneIDs: []string{lane.LaneID}})
+
+hook, err := org.CreateWebhook(ctx, ws.WorkspaceID, &laneful.WebhookConfigRequest{
+    WebhookURL: "https://example.com/hooks/laneful", EventTypes: []string{"bounce", "drop"},
+})
+fmt.Println(hook.SigningSecret) // verify payloads with it
+
+key, err := org.CreateAPIKey(ctx, ws.WorkspaceID, &laneful.CreateAPIKeyRequest{Name: "Backend", TrackID: track.Track.TrackID})
+fmt.Println(key.APIKey.Key) // only returned now
+
+bounces, err := org.ListBounces(ctx, ws.WorkspaceID, &laneful.ListBouncesParams{Email: "user@example.com"})
+_, err = org.DeleteBounces(ctx, ws.WorkspaceID, []string{"user@example.com"})
+_, err = org.DeleteUnsubscribes(ctx, ws.WorkspaceID, []string{"user@example.com"})
+
+stats, err := org.GetEmailStats(ctx, &laneful.TimeSeriesParams{Granularity: laneful.GranularityDay})
+fleet, err := org.ListDomainFleetRadar(ctx, nil)
+depth, err := org.GetQueueDepth(ctx, "")
+reports, err := org.ListGooglePostmasterComplianceReports(ctx, &laneful.GooglePostmasterParams{LatestOnly: true})
+```
+
+API errors are `*laneful.APIError`, with the HTTP `StatusCode`.
+
+Email stats count events on the UTC day they happened, so a day can show more deliveries than sends. The domain fleet radar ranks every sending domain by deliverability health (worst first), and queue depth (enterprise only) shows mail waiting for delivery per track and mailbox provider. `VerifyDomain` now returns each required DNS record with its status (`verified`, `missing`, `invalid` or `multiple_records`); it fails with 429 when checks are rate limited and 503 when DNS lookups are unavailable, so retry those later.
+
