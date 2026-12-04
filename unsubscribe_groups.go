@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // UnsubscribeGroup represents an unsubscribe group
@@ -120,11 +121,7 @@ func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint stri
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		var errResp ApiErrorResponse
-		if err := json.NewDecoder(resp.Body).Decode(&errResp); err != nil {
-			return fmt.Errorf("API error: status %d", resp.StatusCode)
-		}
-		return fmt.Errorf("API error: %s", errResp.Error)
+		return newAPIError(resp)
 	}
 
 	if out != nil {
@@ -133,4 +130,48 @@ func (c *LanefulClient) doJSONRequest(ctx context.Context, method, endpoint stri
 		}
 	}
 	return nil
+}
+
+// doJSON sends a request and decodes the JSON response into a new T.
+func doJSON[T any](ctx context.Context, c *LanefulClient, method, endpoint string, body interface{}) (*T, error) {
+	var out T
+	if err := c.doJSONRequest(ctx, method, endpoint, body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// withQuery appends q to endpoint when it has any values.
+func withQuery(endpoint string, q url.Values) string {
+	if encoded := q.Encode(); encoded != "" {
+		return endpoint + "?" + encoded
+	}
+	return endpoint
+}
+
+// setPage adds the cursor and limit pagination parameters when they are set.
+func setPage(q url.Values, cursor string, limit int) {
+	if cursor != "" {
+		q.Set("cursor", cursor)
+	}
+	if limit > 0 {
+		q.Set("limit", strconv.Itoa(limit))
+	}
+}
+
+// setDates adds start_date and end_date when they are set.
+func setDates(q url.Values, start, end time.Time) {
+	if !start.IsZero() {
+		q.Set("start_date", start.Format(dateLayout))
+	}
+	if !end.IsZero() {
+		q.Set("end_date", end.Format(dateLayout))
+	}
+}
+
+// setWorkspaceIDs adds one workspace_ids parameter per ID.
+func setWorkspaceIDs(q url.Values, ids []int64) {
+	for _, id := range ids {
+		q.Add("workspace_ids", strconv.FormatInt(id, 10))
+	}
 }

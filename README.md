@@ -97,6 +97,9 @@ resp, err := client.SendEmailsWithOptions(ctx, &laneful.EmailRequest{
 })
 ```
 
+Set `SkipSuppressions` to send even to addresses on the workspace's bounce and unsubscribe suppression lists, for senders that keep their own suppression list. Sandbox mode skips validation of the emails and the API key, and returning message IDs needs exactly one recipient per email. A send that fails with HTTP 408 may already have been partly accepted: retry it with the same idempotency key.
+
+
 #### Duplicate Send Protection
 
 Set `IdempotencyKey` (1 to 36 bytes) and reuse it when you retry a send, for example after a timeout. The client does not retry on its own.
@@ -303,3 +306,38 @@ for _, r := range res.SndsReports {
         r.Date, r.IP, r.FilterResult, r.ComplaintRate, r.TrapHits)
 }
 ```
+
+### Workspaces, lanes, tracks, webhooks, suppressions and API keys
+
+The client covers the whole Organization API. Lanes are sending paths (a dedicated IP or your own SMTP relay), tracks group lanes, and an API key sends through a track. Webhooks are limited to 5 per workspace; creating one returns its signing secret, and updating one replaces it whole, so a batch mode or transformation type you leave out resets to `false` and `laneful`. A new API key's secret is only returned when it is created. For a relay lane, TLS on means TLS from the start of the connection (implicit TLS, usually port 465); leave it off for STARTTLS (usually port 587).
+
+```go
+ws, err := client.CreateWorkspace(ctx, &laneful.CreateWorkspaceRequest{Name: "Marketing"})
+
+lane, err := client.CreateLane(ctx, &laneful.CreateLaneRequest{
+    Title: "Relay", RelayLane: &laneful.CreateRelayLane{Hostname: "smtp.example.com", Username: "user", Password: "secret", Port: 465, UseTLS: true},
+})
+track, err := client.CreateTrack(ctx, &laneful.CreateTrackRequest{Title: "Transactional", LaneIDs: []string{lane.LaneID}})
+
+hook, err := client.CreateWebhook(ctx, ws.WorkspaceID, &laneful.WebhookConfigRequest{
+    WebhookURL: "https://example.com/hooks/laneful", EventTypes: []string{"bounce", "drop"},
+})
+fmt.Println(hook.SigningSecret) // verify payloads with it
+
+key, err := client.CreateAPIKey(ctx, ws.WorkspaceID, &laneful.CreateAPIKeyRequest{Name: "Backend", TrackID: track.Track.TrackID})
+fmt.Println(key.APIKey.Key) // only returned now
+
+bounces, err := client.ListBounces(ctx, ws.WorkspaceID, &laneful.ListBouncesParams{Email: "user@example.com"})
+_, err = client.DeleteBounces(ctx, ws.WorkspaceID, []string{"user@example.com"})
+_, err = client.DeleteUnsubscribes(ctx, ws.WorkspaceID, []string{"user@example.com"})
+
+stats, err := client.GetEmailStats(ctx, &laneful.TimeSeriesParams{Granularity: laneful.GranularityDay})
+fleet, err := client.ListDomainFleetRadar(ctx, nil)
+depth, err := client.GetQueueDepth(ctx, "")
+reports, err := client.ListGooglePostmasterComplianceReports(ctx, &laneful.GooglePostmasterParams{LatestOnly: true})
+```
+
+API errors are `*laneful.APIError`, with the HTTP `StatusCode`.
+
+Email stats count events on the UTC day they happened, so a day can show more deliveries than sends. The domain fleet radar ranks every sending domain by deliverability health (worst first), and queue depth (enterprise only) shows mail waiting for delivery per track and mailbox provider. `VerifyDomain` now returns each required DNS record with its status (`verified`, `missing`, `invalid` or `multiple_records`); it fails with 429 when checks are rate limited and 503 when DNS lookups are unavailable, so retry those later.
+

@@ -24,7 +24,53 @@ type Domain struct {
 	// EmailTrackID is the track used when sending from this domain. Empty means
 	// the domain falls back to the API key's default track.
 	EmailTrackID string `json:"email_track_id"`
+	// DNSRecords lists the DNS records to publish for this domain, with whether
+	// each one passed the last verification.
+	DNSRecords []DNSRecord `json:"dns_records,omitempty"`
 }
+
+// DNSRecord is one DNS record a domain needs. Names and CNAME values are fully
+// qualified and end with a dot; TXT values are the literal record content.
+type DNSRecord struct {
+	// Purpose is what the record is for: "return_path", "dkim1", "dkim2",
+	// "dmarc" or "tracking".
+	Purpose string `json:"purpose"`
+	// Type is the DNS record type to publish: "CNAME" or "TXT".
+	Type string `json:"type"`
+	// Name is the fully qualified record name.
+	Name string `json:"name"`
+	// Value is the record value. For "dmarc" it is a suggested record: if the
+	// domain already has one, keep it (only one may exist).
+	Value string `json:"value"`
+	// Required reports whether the record is needed for the domain to be
+	// verified. Only "tracking" is optional; it enables open and click tracking.
+	Required bool `json:"required"`
+	// Verified reports whether the record passed the last verification.
+	Verified bool `json:"verified"`
+	// Status is the result of this check, returned only by VerifyDomain:
+	// "verified", "missing", "invalid" or "multiple_records" (dmarc only).
+	Status string `json:"status,omitempty"`
+	// ReportsToLaneful is set for "dmarc" by VerifyDomain only: whether the
+	// record's rua sends reports to Laneful (recommended, not required).
+	ReportsToLaneful *bool `json:"reports_to_laneful,omitempty"`
+}
+
+// DNS record purposes.
+const (
+	DNSRecordReturnPath = "return_path"
+	DNSRecordDkim1      = "dkim1"
+	DNSRecordDkim2      = "dkim2"
+	DNSRecordDmarc      = "dmarc"
+	DNSRecordTracking   = "tracking"
+)
+
+// DNS record check results, returned by VerifyDomain.
+const (
+	DNSRecordStatusVerified        = "verified"
+	DNSRecordStatusMissing         = "missing"
+	DNSRecordStatusInvalid         = "invalid"
+	DNSRecordStatusMultipleRecords = "multiple_records"
+)
 
 // CreateDomainRequest is the request body for creating a domain.
 type CreateDomainRequest struct {
@@ -137,7 +183,13 @@ func (c *LanefulClient) UpdateDomain(ctx context.Context, workspaceID int64, dom
 }
 
 // VerifyDomain triggers DNS verification for a domain and returns its updated
-// verification state.
+// verification state, with a Status for each of its DNSRecords.
+//
+// Once the domain is verified and its tracking CNAME points to Laneful, the call
+// also issues the HTTPS certificate for the tracking hostname. If that fails the
+// domain stays verified and an *APIError is returned with StatusCode 400 (for
+// example a CAA record blocks letsencrypt.org), 429 (rate limited) or 503 (not
+// issued yet); fix the DNS if needed and verify again.
 func (c *LanefulClient) VerifyDomain(ctx context.Context, workspaceID int64, domain string) (*Domain, error) {
 	endpoint := fmt.Sprintf("%s/v1/workspaces/%d/domains/%s/verify", c.baseURL, workspaceID, url.PathEscape(domain))
 	var result Domain
